@@ -2,7 +2,57 @@
 
 **Distributed, Multi-GPU Inference Platform for Large Language Models**
 
-HydraServe is a production-grade, end-to-end distributed LLM inference system that demonstrates how to serve, scale, and monitor modern foundation models efficiently across nodes using high-performance computing (HPC) principles and parameter-efficient fine-tuning (PEFT) techniques.
+HydraServe is a distributed, **multi-GPU inference platform for large language models (LLMs)**. It demonstrates how to serve, scale, and monitor modern foundation models efficiently across nodes using high-performance computing (HPC) principles and parameter-efficient fine-tuning (PEFT) techniques (e.g., LoRA/QLoRA). In simple terms, it's an end-to-end distributed LLM inference system—showing how production-grade orchestration, scheduling, and GPU-level optimization come together in one cohesive platform.
+
+![HydraServe Data Center](docs/images/hpc.jpg)
+
+## 🚀 The Core Idea
+
+When someone sends a text prompt (like "Explain photosynthesis"), it flows through the HydraServe pipeline — a component-based, production-style architecture composed of several services working in unison. Just like OpenAI, Anthropic, and Gemini have API gateways that serve as the entry point to their LLM infrastructure, HydraServe's **Gateway** is the front door — handling authentication, routing requests, and streaming responses back to clients. Behind that gateway lies a sophisticated distributed system that orchestrates GPU resources, manages model inference, and optimizes performance across multiple nodes.
+
+## ✨ Key Features
+
+### 🎯 Distributed GPU Orchestration
+- **Multi-Node Scaling**: Seamlessly scale inference across multiple GPU nodes
+- **Intelligent Scheduling**: Advanced GPU allocation with round-robin, least-loaded, and consistent hashing strategies
+- **Dynamic Load Balancing**: Automatic request distribution based on real-time GPU utilization
+- **Micro-batching**: Group compatible requests to maximize GPU throughput
+
+### ⚡ High-Performance Inference
+- **vLLM Integration**: PagedAttention and continuous batching for maximum throughput (>1000 tokens/sec per GPU)
+- **TensorRT-LLM Support**: Kernel fusion and FP8/INT4 quantization for ultra-low latency
+- **KV-Cache Reuse**: Distributed attention cache for cross-session state sharing and faster time-to-first-token
+- **Token Streaming**: Real-time streaming responses via HTTP SSE and gRPC
+
+### 🔧 Multi-Tenant Model Serving
+- **LoRA Hot-Swapping**: Switch between fine-tuned adapters without model reloads
+- **QLoRA Quantization**: Memory-efficient 4-bit/8-bit quantization for higher model density
+- **Multiple Models**: Serve Mistral, LLaMA, Falcon, and any HuggingFace-compatible model
+- **Adapter Caching**: Intelligent caching of frequently-used LoRA adapters
+
+### ☁️ Cloud-Native & Production-Ready
+- **Kubernetes Operator**: Declarative model deployment with Custom Resource Definitions (CRDs)
+- **Auto-Scaling**: GPU-aware horizontal autoscaling with KEDA integration
+- **Multi-Cloud Support**: Deploy on GKE, EKS, AKS, or on-premises Kubernetes
+- **Zero-Downtime Updates**: Rolling deployments and health-check based traffic management
+
+### 🔐 Enterprise Security & Governance
+- **Authentication**: JWT and API key-based authentication
+- **Rate Limiting**: Per-tenant request throttling and quota management
+- **mTLS**: Secure service-to-service communication
+- **RBAC Integration**: Kubernetes role-based access control for model governance
+
+### 📊 Observability & Monitoring
+- **Distributed Tracing**: End-to-end request tracking with OpenTelemetry
+- **Real-Time Metrics**: Prometheus metrics for latency (p50/p99), throughput, and GPU utilization
+- **Grafana Dashboards**: Pre-built dashboards for system health and performance analysis
+- **Structured Logging**: Correlation ID tracking across all microservices
+
+### 🏗️ Developer Experience
+- **gRPC-First Design**: Efficient binary protocol with automatic client generation
+- **Mock Mode**: Test without GPUs for rapid development
+- **Comprehensive Testing**: Unit, integration, and load testing frameworks included
+- **Infrastructure as Code**: Terraform modules and Helm charts for reproducible deployments
 
 ## 🚀 Core Architecture
 

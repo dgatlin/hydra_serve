@@ -40,21 +40,31 @@ type rateLimiter struct {
 }
 
 func newRateLimiter(cfg config.RateLimitConfig) *rateLimiter {
-	r := rate.Limit(float64(cfg.RequestsPerMin) / 60.0) // Convert to per-second rate
-
 	rl := &rateLimiter{
 		limiters: make(map[string]*rate.Limiter),
-		rate:     r,
-		burst:    cfg.BurstSize,
+		rate:     0, // Will be set to 0 if disabled
+		burst:    0,
 	}
 
-	// Cleanup old limiters periodically
-	go rl.cleanupWorker()
+	// Only set rate limiting if enabled
+	if cfg.Enabled {
+		r := rate.Limit(float64(cfg.RequestsPerMin) / 60.0) // Convert to per-second rate
+		rl.rate = r
+		rl.burst = cfg.BurstSize
+		
+		// Cleanup old limiters periodically
+		go rl.cleanupWorker()
+	}
 
 	return rl
 }
 
 func (rl *rateLimiter) Allow(clientID string) bool {
+	// If rate limiting is disabled (rate = 0), always allow
+	if rl.rate == 0 {
+		return true
+	}
+
 	rl.mu.Lock()
 	limiter, exists := rl.limiters[clientID]
 	if !exists {

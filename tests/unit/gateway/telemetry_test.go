@@ -1,4 +1,4 @@
-package telemetry
+package gateway_test
 
 import (
 	"context"

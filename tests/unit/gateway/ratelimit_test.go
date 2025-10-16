@@ -1,4 +1,4 @@
-package middleware
+package gateway_test
 
 import (
 	"net/http"

@@ -1,4 +1,4 @@
-package config
+package gateway_test
 
 import (
 	"os"

@@ -1,4 +1,4 @@
-package service
+package gateway_test
 
 import (
 	"bytes"
