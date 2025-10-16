@@ -1,0 +1,100 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  scheduler:
+    build:
+      context: ../../services/scheduler
+      dockerfile: Dockerfile
+    ports:
+      - "50051:50051"
+      - "2112:2112"
+    environment:
+      - GRPC_PORT=50051
+      - LOG_LEVEL=debug
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - redis
+
+  kvcache:
+    build:
+      context: ../../services/kvcache
+      dockerfile: Dockerfile
+    ports:
+      - "50052:50052"
+      - "2113:2113"
+    environment:
+      - GRPC_PORT=50052
+      - REDIS_ADDRESS=redis:6379
+      - LOG_LEVEL=debug
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "50052"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - redis
+
+  inference:
+    build:
+      context: ../../services/inference
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - BACKEND=vllm
+      - MODEL_NAME=mock
+      - SCHEDULER_ADDRESS=scheduler:50051
+      - KVCACHE_ADDRESS=kvcache:50052
+      - REDIS_URL=redis://redis:6379
+      - TELEMETRY_ENABLED=false
+      - LOG_LEVEL=DEBUG
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - scheduler
+      - kvcache
+      - redis
+
+  gateway:
+    build:
+      context: ../../services/gateway
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    environment:
+      - HTTP_PORT=8080
+      - GRPC_PORT=9090
+      - SCHEDULER_ADDRESS=scheduler:50051
+      - LOG_LEVEL=debug
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      - scheduler
+      - inference
+
+networks:
+  default:
+    name: hydraserve-test
+
