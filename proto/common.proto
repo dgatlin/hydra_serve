@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package hydraserve.common;
+
+option go_package = "github.com/hydraserve/proto/gen/go/common";
+
+// RequestMetadata contains common metadata for all requests
+message RequestMetadata {
+  string request_id = 1;
+  string tenant_id = 2;
+  string user_id = 3;
+  int64 timestamp = 4;
+  map<string, string> labels = 5;
+}
+
+// ModelInfo describes a model
+message ModelInfo {
+  string model_id = 1;
+  string model_name = 2;
+  string model_version = 3;
+  string source = 4; // huggingface, s3, local
+  ModelType model_type = 5;
+  QuantizationType quantization = 6;
+}
+
+enum ModelType {
+  MODEL_TYPE_UNSPECIFIED = 0;
+  MODEL_TYPE_CAUSAL_LM = 1;
+  MODEL_TYPE_SEQ2SEQ = 2;
+  MODEL_TYPE_ENCODER = 3;
+}
+
+enum QuantizationType {
+  QUANTIZATION_NONE = 0;
+  QUANTIZATION_FP16 = 1;
+  QUANTIZATION_INT8 = 2;
+  QUANTIZATION_INT4 = 3;
+  QUANTIZATION_FP8 = 4;
+}
+
+// ResourceRequirements specifies compute resources needed
+message ResourceRequirements {
+  int32 gpu_count = 1;
+  int64 gpu_memory_mb = 2;
+  int32 cpu_cores = 3;
+  int64 system_memory_mb = 4;
+}
+
+// GenerationParams controls text generation behavior
+message GenerationParams {
+  int32 max_tokens = 1;
+  float temperature = 2;
+  float top_p = 3;
+  int32 top_k = 4;
+  float repetition_penalty = 5;
+  repeated string stop_sequences = 6;
+  bool stream = 7;
+  int32 num_return_sequences = 8;
+}
+
+// LoRAAdapter specifies a LoRA adapter to use
+message LoRAAdapter {
+  string adapter_id = 1;
+  string adapter_name = 2;
+  string source = 3; // s3, local
+  float scale = 4;
+}
+
+// NodeInfo describes an inference node
+message NodeInfo {
+  string node_id = 1;
+  string node_name = 2;
+  string address = 3;
+  int32 port = 4;
+  ResourceStatus resources = 5;
+  repeated string loaded_models = 6;
+  NodeStatus status = 7;
+}
+
+enum NodeStatus {
+  NODE_STATUS_UNKNOWN = 0;
+  NODE_STATUS_READY = 1;
+  NODE_STATUS_BUSY = 2;
+  NODE_STATUS_DRAINING = 3;
+  NODE_STATUS_OFFLINE = 4;
+}
+
+// ResourceStatus shows current resource usage
+message ResourceStatus {
+  int32 total_gpus = 1;
+  int32 available_gpus = 2;
+  int64 total_gpu_memory_mb = 3;
+  int64 available_gpu_memory_mb = 4;
+  float gpu_utilization_percent = 5;
+  int32 active_requests = 6;
+}
+
+// Error represents an error response
+message Error {
+  ErrorCode code = 1;
+  string message = 2;
+  map<string, string> details = 3;
+}
+
+enum ErrorCode {
+  ERROR_CODE_UNKNOWN = 0;
+  ERROR_CODE_INVALID_REQUEST = 1;
+  ERROR_CODE_UNAUTHORIZED = 2;
+  ERROR_CODE_RESOURCE_EXHAUSTED = 3;
+  ERROR_CODE_MODEL_NOT_FOUND = 4;
+  ERROR_CODE_NODE_UNAVAILABLE = 5;
+  ERROR_CODE_INFERENCE_FAILED = 6;
+  ERROR_CODE_TIMEOUT = 7;
+  ERROR_CODE_INTERNAL = 8;
+}
+

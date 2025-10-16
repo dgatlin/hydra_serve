@@ -1,0 +1,55 @@
+apiVersion: hydraserve.io/v1alpha1
+kind: ModelDeployment
+metadata:
+  name: mistral-7b-deployment
+  namespace: hydraserve
+spec:
+  model:
+    source: huggingface
+    name: mistralai/Mistral-7B-v0.1
+    quantization: int4
+  
+  replicas: 3
+  
+  resources:
+    gpu: 1
+    memory: 24Gi
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 10
+    targetUtilization: 80
+  
+  adapters:
+    - name: customer-support
+      source: s3://hydraserve-adapters/customer-support-lora
+      scale: 1.0
+    - name: code-assistant
+      source: s3://hydraserve-adapters/code-assistant-lora
+      scale: 0.8
+
+---
+apiVersion: hydraserve.io/v1alpha1
+kind: ModelDeployment
+metadata:
+  name: llama2-13b-deployment
+  namespace: hydraserve
+spec:
+  model:
+    source: huggingface
+    name: meta-llama/Llama-2-13b-hf
+    quantization: int8
+  
+  replicas: 2
+  
+  resources:
+    gpu: 2
+    memory: 48Gi
+  
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 5
+    targetUtilization: 75
+

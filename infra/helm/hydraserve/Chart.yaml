@@ -1,0 +1,16 @@
+apiVersion: v2
+name: hydraserve
+description: Distributed LLM Inference Platform
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - llm
+  - inference
+  - gpu
+  - ml
+  - ai
+maintainers:
+  - name: HydraServe Team
+    email: team@hydraserve.io
+

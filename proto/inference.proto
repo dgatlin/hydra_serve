@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package hydraserve.inference;
+
+import "common.proto";
+
+option go_package = "github.com/hydraserve/proto/gen/go/inference";
+
+// InferenceService handles model inference execution
+service InferenceService {
+  // Infer performs model inference
+  rpc Infer(InferRequest) returns (stream InferResponse);
+  
+  // LoadModel loads a model into memory
+  rpc LoadModel(LoadModelRequest) returns (LoadModelResponse);
+  
+  // UnloadModel removes a model from memory
+  rpc UnloadModel(UnloadModelRequest) returns (UnloadModelResponse);
+  
+  // LoadAdapter loads a LoRA adapter
+  rpc LoadAdapter(LoadAdapterRequest) returns (LoadAdapterResponse);
+  
+  // GetLoadedModels returns currently loaded models
+  rpc GetLoadedModels(GetLoadedModelsRequest) returns (GetLoadedModelsResponse);
+  
+  // GetEngineInfo returns inference engine information
+  rpc GetEngineInfo(GetEngineInfoRequest) returns (GetEngineInfoResponse);
+}
+
+message InferRequest {
+  hydraserve.common.RequestMetadata metadata = 1;
+  hydraserve.common.ModelInfo model = 2;
+  InferenceInput input = 3;
+  hydraserve.common.GenerationParams params = 4;
+  hydraserve.common.LoRAAdapter adapter = 5;
+  string kv_cache_key = 6;
+}
+
+message InferenceInput {
+  string prompt = 1;
+  repeated int32 input_ids = 2;
+  repeated Message messages = 3; // for chat models
+}
+
+message Message {
+  string role = 1;
+  string content = 2;
+}
+
+message InferResponse {
+  string request_id = 1;
+  InferenceOutput output = 2;
+  InferenceMetrics metrics = 3;
+  hydraserve.common.Error error = 4;
+}
+
+message InferenceOutput {
+  string text = 1;
+  repeated int32 token_ids = 2;
+  repeated float logprobs = 3;
+  bool is_finished = 4;
+  string finish_reason = 5;
+  string kv_cache_key = 6;
+}
+
+message InferenceMetrics {
+  int64 prompt_processing_time_ms = 1;
+  int64 generation_time_ms = 2;
+  int32 prompt_tokens = 3;
+  int32 generated_tokens = 4;
+  float tokens_per_second = 5;
+  bool kv_cache_hit = 6;
+  int64 gpu_memory_used_mb = 7;
+}
+
+message LoadModelRequest {
+  hydraserve.common.ModelInfo model = 1;
+  LoadOptions options = 2;
+}
+
+message LoadOptions {
+  string backend = 1; // vllm, tensorrt, tgi
+  hydraserve.common.QuantizationType quantization = 2;
+  int32 tensor_parallel_size = 3;
+  int32 pipeline_parallel_size = 4;
+  bool compile_mode = 5;
+  map<string, string> backend_config = 6;
+}
+
+message LoadModelResponse {
+  bool success = 1;
+  string model_id = 2;
+  LoadedModelInfo info = 3;
+  hydraserve.common.Error error = 4;
+}
+
+message LoadedModelInfo {
+  int64 memory_used_mb = 1;
+  int64 load_time_ms = 2;
+  string backend = 3;
+  int32 max_batch_size = 4;
+  int32 max_context_length = 5;
+}
+
+message UnloadModelRequest {
+  string model_id = 1;
+  bool force = 2;
+}
+
+message UnloadModelResponse {
+  bool success = 1;
+  int64 freed_memory_mb = 2;
+}
+
+message LoadAdapterRequest {
+  string model_id = 1;
+  hydraserve.common.LoRAAdapter adapter = 2;
+}
+
+message LoadAdapterResponse {
+  bool success = 1;
+  string adapter_id = 2;
+  int64 memory_used_mb = 3;
+  hydraserve.common.Error error = 4;
+}
+
+message GetLoadedModelsRequest {}
+
+message GetLoadedModelsResponse {
+  repeated LoadedModel models = 1;
+}
+
+message LoadedModel {
+  string model_id = 1;
+  hydraserve.common.ModelInfo model = 2;
+  LoadedModelInfo info = 3;
+  repeated string loaded_adapters = 4;
+}
+
+message GetEngineInfoRequest {}
+
+message GetEngineInfoResponse {
+  string engine_type = 1; // vllm, tensorrt-llm, tgi
+  string version = 2;
+  repeated string supported_features = 3;
+  EngineCapabilities capabilities = 4;
+}
+
+message EngineCapabilities {
+  bool supports_streaming = 1;
+  bool supports_batching = 2;
+  bool supports_lora = 3;
+  bool supports_quantization = 4;
+  repeated string available_quantizations = 5;
+  int32 max_batch_size = 6;
+}
+

@@ -1,0 +1,172 @@
+# Default values for HydraServe
+
+# Global configuration
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+
+# Gateway service
+gateway:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: hydraserve/gateway
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: LoadBalancer
+    httpPort: 8080
+    grpcPort: 9090
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+# Scheduler service
+scheduler:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: hydraserve/scheduler
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    grpcPort: 50051
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+# Inference service
+inference:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: hydraserve/inference
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  model:
+    name: "mistralai/Mistral-7B-v0.1"
+    quantization: "fp16"
+  gpu:
+    enabled: true
+    count: 1
+    type: "nvidia.com/gpu"
+  resources:
+    requests:
+      cpu: "4000m"
+      memory: "16Gi"
+      nvidia.com/gpu: 1
+    limits:
+      cpu: "8000m"
+      memory: "32Gi"
+      nvidia.com/gpu: 1
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 10
+    metric: gpu_utilization
+    targetValue: 80
+
+# KV-Cache service
+kvcache:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: hydraserve/kvcache
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    grpcPort: 50052
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+
+# Redis (for KV-cache backend)
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "changeme"
+  master:
+    persistence:
+      enabled: true
+      size: 100Gi
+  replica:
+    replicaCount: 2
+    persistence:
+      enabled: true
+      size: 100Gi
+
+# Observability
+prometheus:
+  enabled: true
+  server:
+    retention: "15d"
+    persistentVolume:
+      size: 50Gi
+
+grafana:
+  enabled: true
+  adminPassword: "admin"
+  persistence:
+    enabled: true
+    size: 10Gi
+
+opentelemetry:
+  enabled: true
+  collector:
+    mode: deployment
+
+# Ingress
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+  hosts:
+    - host: api.hydraserve.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: hydraserve-tls
+      hosts:
+        - api.hydraserve.example.com
+
+# Service Mesh (optional)
+serviceMesh:
+  enabled: false
+  type: "istio"  # istio, linkerd
+
+# Storage
+storageClass: "fast-ssd"
+
+# Node selectors
+nodeSelector:
+  gpu: "true"
+
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+affinity: {}
+

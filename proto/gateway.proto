@@ -1,0 +1,121 @@
+syntax = "proto3";
+
+package hydraserve.gateway;
+
+import "common.proto";
+
+option go_package = "github.com/hydraserve/proto/gen/go/gateway";
+
+// GatewayService handles client-facing inference requests
+service GatewayService {
+  // Generate performs text completion
+  rpc Generate(GenerateRequest) returns (stream GenerateResponse);
+  
+  // Chat performs conversational inference
+  rpc Chat(ChatRequest) returns (stream ChatResponse);
+  
+  // GetModels lists available models
+  rpc GetModels(GetModelsRequest) returns (GetModelsResponse);
+  
+  // GetModelInfo retrieves information about a specific model
+  rpc GetModelInfo(GetModelInfoRequest) returns (GetModelInfoResponse);
+  
+  // HealthCheck checks service health
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+message GenerateRequest {
+  hydraserve.common.RequestMetadata metadata = 1;
+  string model = 2;
+  string prompt = 3;
+  hydraserve.common.GenerationParams params = 4;
+  hydraserve.common.LoRAAdapter adapter = 5;
+}
+
+message GenerateResponse {
+  string request_id = 1;
+  TokenChunk chunk = 2;
+  GenerationStats stats = 3;
+  hydraserve.common.Error error = 4;
+}
+
+message TokenChunk {
+  string text = 1;
+  int32 token_id = 2;
+  float logprob = 3;
+  bool is_finished = 4;
+  string finish_reason = 5; // stop, length, error
+}
+
+message GenerationStats {
+  int32 prompt_tokens = 1;
+  int32 completion_tokens = 2;
+  int32 total_tokens = 3;
+  int64 time_to_first_token_ms = 4;
+  int64 total_time_ms = 5;
+  float tokens_per_second = 6;
+  bool cache_hit = 7;
+}
+
+message ChatRequest {
+  hydraserve.common.RequestMetadata metadata = 1;
+  string model = 2;
+  repeated ChatMessage messages = 3;
+  hydraserve.common.GenerationParams params = 4;
+  hydraserve.common.LoRAAdapter adapter = 5;
+}
+
+message ChatMessage {
+  string role = 1; // system, user, assistant
+  string content = 2;
+  string name = 3;
+}
+
+message ChatResponse {
+  string request_id = 1;
+  ChatMessage message = 2;
+  TokenChunk chunk = 3;
+  GenerationStats stats = 4;
+  hydraserve.common.Error error = 5;
+}
+
+message GetModelsRequest {
+  hydraserve.common.RequestMetadata metadata = 1;
+}
+
+message GetModelsResponse {
+  repeated hydraserve.common.ModelInfo models = 1;
+}
+
+message GetModelInfoRequest {
+  hydraserve.common.RequestMetadata metadata = 1;
+  string model = 2;
+}
+
+message GetModelInfoResponse {
+  hydraserve.common.ModelInfo model = 1;
+  ModelCapabilities capabilities = 2;
+  ModelStatus status = 3;
+}
+
+message ModelCapabilities {
+  int32 max_context_length = 1;
+  bool supports_streaming = 2;
+  bool supports_lora = 3;
+  repeated string supported_quantizations = 4;
+}
+
+message ModelStatus {
+  bool is_loaded = 1;
+  int32 active_instances = 2;
+  int32 available_instances = 3;
+  float avg_latency_ms = 4;
+}
+
+message HealthCheckRequest {}
+
+message HealthCheckResponse {
+  string status = 1; // healthy, degraded, unhealthy
+  map<string, string> components = 2;
+}
+

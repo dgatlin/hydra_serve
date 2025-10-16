@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package hydraserve.scheduler;
+
+import "common.proto";
+
+option go_package = "github.com/hydraserve/proto/gen/go/scheduler";
+
+// SchedulerService handles request routing and GPU allocation
+service SchedulerService {
+  // ScheduleInference selects an inference node for a request
+  rpc ScheduleInference(ScheduleRequest) returns (ScheduleResponse);
+  
+  // RegisterNode registers an inference node with the scheduler
+  rpc RegisterNode(RegisterNodeRequest) returns (RegisterNodeResponse);
+  
+  // UnregisterNode removes a node from scheduling
+  rpc UnregisterNode(UnregisterNodeRequest) returns (UnregisterNodeResponse);
+  
+  // UpdateNodeStatus updates node resource status
+  rpc UpdateNodeStatus(UpdateNodeStatusRequest) returns (UpdateNodeStatusResponse);
+  
+  // GetNodeMetrics retrieves metrics for all nodes
+  rpc GetNodeMetrics(GetNodeMetricsRequest) returns (GetNodeMetricsResponse);
+  
+  // Heartbeat keeps node registration alive
+  rpc Heartbeat(stream HeartbeatRequest) returns (stream HeartbeatResponse);
+}
+
+message ScheduleRequest {
+  hydraserve.common.RequestMetadata metadata = 1;
+  hydraserve.common.ModelInfo model = 2;
+  hydraserve.common.ResourceRequirements resources = 3;
+  SchedulingPolicy policy = 4;
+  string session_id = 5; // for session affinity
+}
+
+message SchedulingPolicy {
+  PlacementStrategy strategy = 1;
+  bool prefer_cached_model = 2;
+  bool enable_batching = 3;
+  int32 batch_timeout_ms = 4;
+  int32 max_batch_size = 5;
+}
+
+enum PlacementStrategy {
+  PLACEMENT_STRATEGY_UNSPECIFIED = 0;
+  PLACEMENT_STRATEGY_ROUND_ROBIN = 1;
+  PLACEMENT_STRATEGY_LEAST_LOADED = 2;
+  PLACEMENT_STRATEGY_CONSISTENT_HASH = 3;
+  PLACEMENT_STRATEGY_AFFINITY = 4;
+}
+
+message ScheduleResponse {
+  string request_id = 1;
+  hydraserve.common.NodeInfo assigned_node = 2;
+  BatchInfo batch_info = 3;
+  int64 estimated_wait_ms = 4;
+  hydraserve.common.Error error = 5;
+}
+
+message BatchInfo {
+  string batch_id = 1;
+  int32 position_in_batch = 2;
+  int32 batch_size = 3;
+}
+
+message RegisterNodeRequest {
+  hydraserve.common.NodeInfo node = 1;
+  NodeCapabilities capabilities = 2;
+}
+
+message NodeCapabilities {
+  repeated string supported_models = 1;
+  repeated string supported_backends = 2; // vllm, tensorrt, tgi
+  bool supports_lora = 3;
+  repeated hydraserve.common.QuantizationType supported_quantizations = 4;
+  int64 max_batch_size = 5;
+}
+
+message RegisterNodeResponse {
+  string node_id = 1;
+  int64 heartbeat_interval_ms = 2;
+  hydraserve.common.Error error = 3;
+}
+
+message UnregisterNodeRequest {
+  string node_id = 1;
+  bool drain_requests = 2;
+}
+
+message UnregisterNodeResponse {
+  bool success = 1;
+  int32 drained_requests = 2;
+}
+
+message UpdateNodeStatusRequest {
+  string node_id = 1;
+  hydraserve.common.ResourceStatus status = 2;
+  repeated string loaded_models = 3;
+}
+
+message UpdateNodeStatusResponse {
+  bool success = 1;
+}
+
+message GetNodeMetricsRequest {
+  string node_id = 1; // empty for all nodes
+}
+
+message GetNodeMetricsResponse {
+  repeated NodeMetrics metrics = 1;
+}
+
+message NodeMetrics {
+  string node_id = 1;
+  hydraserve.common.ResourceStatus resources = 2;
+  PerformanceMetrics performance = 3;
+  int64 timestamp = 4;
+}
+
+message PerformanceMetrics {
+  float requests_per_second = 1;
+  float avg_latency_ms = 2;
+  float p50_latency_ms = 3;
+  float p95_latency_ms = 4;
+  float p99_latency_ms = 5;
+  int64 total_requests = 6;
+  int64 failed_requests = 7;
+  float error_rate = 8;
+}
+
+message HeartbeatRequest {
+  string node_id = 1;
+  hydraserve.common.ResourceStatus status = 2;
+  int64 timestamp = 3;
+}
+
+message HeartbeatResponse {
+  bool acknowledged = 1;
+  int64 next_heartbeat_ms = 2;
+  repeated Command commands = 3;
+}
+
+message Command {
+  CommandType type = 1;
+  map<string, string> params = 2;
+}
+
+enum CommandType {
+  COMMAND_TYPE_UNSPECIFIED = 0;
+  COMMAND_TYPE_LOAD_MODEL = 1;
+  COMMAND_TYPE_UNLOAD_MODEL = 2;
+  COMMAND_TYPE_DRAIN = 3;
+  COMMAND_TYPE_RESTART = 4;
+}
+

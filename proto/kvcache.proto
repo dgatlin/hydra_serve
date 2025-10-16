@@ -1,0 +1,181 @@
+syntax = "proto3";
+
+package hydraserve.kvcache;
+
+import "common.proto";
+
+option go_package = "github.com/hydraserve/proto/gen/go/kvcache";
+
+// KVCacheService manages distributed KV-cache for attention states
+service KVCacheService {
+  // Get retrieves cached KV states
+  rpc Get(GetRequest) returns (GetResponse);
+  
+  // Set stores KV states in cache
+  rpc Set(SetRequest) returns (SetResponse);
+  
+  // Delete removes KV states from cache
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+  
+  // Prefetch preloads common prefixes
+  rpc Prefetch(PrefetchRequest) returns (PrefetchResponse);
+  
+  // GetStats returns cache statistics
+  rpc GetStats(GetStatsRequest) returns (GetStatsResponse);
+  
+  // Evict manually evicts cache entries
+  rpc Evict(EvictRequest) returns (EvictResponse);
+}
+
+message GetRequest {
+  string cache_key = 1;
+  string model_id = 2;
+  int32 layer_idx = 3;
+  CacheOptions options = 4;
+}
+
+message CacheOptions {
+  bool allow_partial = 1;
+  int32 prefix_length = 2;
+  int64 ttl_seconds = 3;
+}
+
+message GetResponse {
+  bool found = 1;
+  CacheEntry entry = 2;
+  CacheHitInfo hit_info = 3;
+  hydraserve.common.Error error = 4;
+}
+
+message CacheEntry {
+  string cache_key = 1;
+  string model_id = 2;
+  repeated LayerCache layers = 3;
+  int64 created_at = 4;
+  int64 last_accessed = 5;
+  int32 access_count = 6;
+}
+
+message LayerCache {
+  int32 layer_idx = 1;
+  bytes key_states = 2;
+  bytes value_states = 3;
+  int32 sequence_length = 4;
+  Shape shape = 5;
+}
+
+message Shape {
+  repeated int32 dimensions = 1;
+  string dtype = 2; // float16, float32, int8
+}
+
+message CacheHitInfo {
+  bool full_hit = 1;
+  int32 matched_tokens = 2;
+  float hit_rate = 3;
+  string shard_id = 4;
+}
+
+message SetRequest {
+  CacheEntry entry = 1;
+  StorageOptions options = 2;
+}
+
+message StorageOptions {
+  int64 ttl_seconds = 1;
+  bool compress = 2;
+  int32 replication_factor = 3;
+  EvictionPolicy eviction_policy = 4;
+}
+
+enum EvictionPolicy {
+  EVICTION_POLICY_LRU = 0;
+  EVICTION_POLICY_LFU = 1;
+  EVICTION_POLICY_TTL = 2;
+  EVICTION_POLICY_SIZE = 3;
+}
+
+message SetResponse {
+  bool success = 1;
+  string cache_key = 2;
+  int64 storage_size_bytes = 3;
+  hydraserve.common.Error error = 4;
+}
+
+message DeleteRequest {
+  string cache_key = 1;
+  string model_id = 2;
+  bool delete_all_layers = 3;
+}
+
+message DeleteResponse {
+  bool success = 1;
+  int32 deleted_entries = 2;
+}
+
+message PrefetchRequest {
+  repeated string cache_keys = 1;
+  string model_id = 2;
+  PrefetchStrategy strategy = 3;
+}
+
+enum PrefetchStrategy {
+  PREFETCH_STRATEGY_SEQUENTIAL = 0;
+  PREFETCH_STRATEGY_PARALLEL = 1;
+  PREFETCH_STRATEGY_PRIORITY = 2;
+}
+
+message PrefetchResponse {
+  int32 prefetched_count = 1;
+  int32 failed_count = 2;
+  repeated string failed_keys = 3;
+}
+
+message GetStatsRequest {
+  string model_id = 1;
+  bool include_shards = 2;
+}
+
+message GetStatsResponse {
+  CacheStats global_stats = 1;
+  repeated ShardStats shard_stats = 2;
+}
+
+message CacheStats {
+  int64 total_entries = 1;
+  int64 total_size_bytes = 2;
+  int64 hit_count = 3;
+  int64 miss_count = 4;
+  float hit_rate = 5;
+  int64 eviction_count = 6;
+  float avg_entry_size_bytes = 7;
+  map<string, int64> model_entry_counts = 8;
+}
+
+message ShardStats {
+  string shard_id = 1;
+  string node_address = 2;
+  int64 entry_count = 3;
+  int64 size_bytes = 4;
+  float utilization_percent = 5;
+}
+
+message EvictRequest {
+  EvictionCriteria criteria = 1;
+  int32 target_count = 2;
+  int64 target_size_bytes = 3;
+}
+
+message EvictionCriteria {
+  EvictionPolicy policy = 1;
+  string model_id = 2;
+  int64 older_than_timestamp = 3;
+  int32 max_access_count = 4;
+}
+
+message EvictResponse {
+  int32 evicted_count = 1;
+  int64 freed_bytes = 2;
+  repeated string evicted_keys = 3;
+}
+
