@@ -85,12 +85,14 @@ def test_telemetry_configuration(monkeypatch):
 def test_vllm_specific_settings(monkeypatch):
     """Test vLLM-specific configuration"""
     monkeypatch.setenv("TENSOR_PARALLEL_SIZE", "4")
+    monkeypatch.setenv("PIPELINE_PARALLEL_SIZE", "2")
     monkeypatch.setenv("MAX_NUM_SEQS", "512")
     monkeypatch.setenv("MAX_NUM_BATCHED_TOKENS", "8192")
     
     settings = Settings()
     
     assert settings.tensor_parallel_size == 4
+    assert settings.pipeline_parallel_size == 2
     assert settings.max_num_seqs == 512
     assert settings.max_num_batched_tokens == 8192
 
@@ -123,4 +125,55 @@ def test_debug_mode(monkeypatch):
     
     assert settings.debug is True
     assert settings.log_level == "DEBUG"
+
+
+def test_multi_gpu_defaults():
+    """Test multi-GPU default configuration"""
+    settings = Settings()
+    
+    assert settings.tensor_parallel_size == 1
+    assert settings.pipeline_parallel_size == 1
+    # Default: 1×1 = 1 GPU
+
+
+def test_multi_gpu_tensor_parallelism(monkeypatch):
+    """Test tensor parallelism configuration for 70B models"""
+    monkeypatch.setenv("TENSOR_PARALLEL_SIZE", "4")
+    monkeypatch.setenv("PIPELINE_PARALLEL_SIZE", "1")
+    monkeypatch.setenv("MODEL_NAME", "meta-llama/Llama-2-70b-hf")
+    
+    settings = Settings()
+    
+    assert settings.tensor_parallel_size == 4
+    assert settings.pipeline_parallel_size == 1
+    assert settings.model_name == "meta-llama/Llama-2-70b-hf"
+    # 4×1 = 4 GPUs for tensor parallelism
+
+
+def test_multi_gpu_hybrid_parallelism(monkeypatch):
+    """Test hybrid tensor + pipeline parallelism"""
+    monkeypatch.setenv("TENSOR_PARALLEL_SIZE", "2")
+    monkeypatch.setenv("PIPELINE_PARALLEL_SIZE", "2")
+    
+    settings = Settings()
+    
+    assert settings.tensor_parallel_size == 2
+    assert settings.pipeline_parallel_size == 2
+    # 2×2 = 4 GPUs total
+
+
+def test_multi_gpu_large_model(monkeypatch):
+    """Test configuration for 405B models"""
+    monkeypatch.setenv("TENSOR_PARALLEL_SIZE", "8")
+    monkeypatch.setenv("PIPELINE_PARALLEL_SIZE", "1")
+    monkeypatch.setenv("GPU_MEMORY_UTILIZATION", "0.95")
+    monkeypatch.setenv("MODEL_NAME", "meta-llama/Llama-3-405b")
+    
+    settings = Settings()
+    
+    assert settings.tensor_parallel_size == 8
+    assert settings.pipeline_parallel_size == 1
+    assert settings.gpu_memory_utilization == 0.95
+    assert settings.model_name == "meta-llama/Llama-3-405b"
+    # 8×1 = 8 GPUs for 405B model
 

@@ -61,10 +61,11 @@ class VLLMBackend(InferenceBackend):
         try:
             logger.info(f"Loading model with vLLM: {model_name}")
             
-            # Create vLLM engine
+            # Create vLLM engine with multi-GPU support
             llm = self.LLM(
                 model=model_name,
                 tensor_parallel_size=self.settings.tensor_parallel_size,
+                pipeline_parallel_size=self.settings.pipeline_parallel_size,
                 gpu_memory_utilization=self.settings.gpu_memory_utilization,
                 max_model_len=self.settings.max_model_len,
                 max_num_seqs=self.settings.max_num_seqs,

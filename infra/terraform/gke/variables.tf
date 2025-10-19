@@ -78,7 +78,7 @@ variable "gpu_type" {
 }
 
 variable "gpu_count_per_node" {
-  description = "Number of GPUs per node"
+  description = "Number of GPUs per node (1, 2, 4, or 8 for multi-GPU inference)"
   type        = number
   default     = 1
 }

@@ -20,6 +20,7 @@ When someone sends a text prompt (like "Explain photosynthesis"), it flows throu
 
 ### ⚡ High-Performance Inference
 - **vLLM Integration**: PagedAttention and continuous batching for maximum throughput (>1000 tokens/sec per GPU)
+- **Multi-GPU Inference**: Tensor and pipeline parallelism for models up to 405B parameters
 - **TensorRT-LLM Support**: Kernel fusion and FP8/INT4 quantization for ultra-low latency
 - **KV-Cache Reuse**: Distributed attention cache for cross-session state sharing and faster time-to-first-token
 - **Token Streaming**: Real-time streaming responses via HTTP SSE and gRPC

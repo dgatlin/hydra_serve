@@ -32,8 +32,9 @@ class Settings(BaseSettings):
     enable_lora: bool = Field(default=True, env="ENABLE_LORA")
     lora_cache_size: int = Field(default=10, env="LORA_CACHE_SIZE")
     
-    # vLLM specific
+    # vLLM specific - Multi-GPU Configuration
     tensor_parallel_size: int = Field(default=1, env="TENSOR_PARALLEL_SIZE")
+    pipeline_parallel_size: int = Field(default=1, env="PIPELINE_PARALLEL_SIZE")
     max_model_len: Optional[int] = Field(default=None, env="MAX_MODEL_LEN")
     gpu_memory_utilization: float = Field(default=0.9, env="GPU_MEMORY_UTILIZATION")
     max_num_seqs: int = Field(default=256, env="MAX_NUM_SEQS")

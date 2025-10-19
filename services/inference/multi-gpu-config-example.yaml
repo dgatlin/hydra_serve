@@ -1,0 +1,68 @@
+# Multi-GPU Inference Configuration Examples
+# Use these as Kubernetes ConfigMap or environment variables
+
+# ==============================================================================
+# EXAMPLE 1: Single GPU (Default - Mistral-7B, LLaMA-13B)
+# ==============================================================================
+single_gpu:
+  TENSOR_PARALLEL_SIZE: "1"
+  PIPELINE_PARALLEL_SIZE: "1"
+  MODEL_NAME: "mistralai/Mistral-7B-v0.1"
+  MAX_MODEL_LEN: "4096"
+  # Runs on 1× T4 GPU (~24GB)
+
+# ==============================================================================
+# EXAMPLE 2: 4× GPU Tensor Parallelism (LLaMA-70B)
+# ==============================================================================
+llama_70b:
+  TENSOR_PARALLEL_SIZE: "4"  # Split model across 4 GPUs
+  PIPELINE_PARALLEL_SIZE: "1"
+  MODEL_NAME: "meta-llama/Llama-2-70b-hf"
+  MAX_MODEL_LEN: "4096"
+  GPU_MEMORY_UTILIZATION: "0.95"
+  # Requires: 4× T4 GPUs on same node
+  # Terraform: gpu_count_per_node = 4, gpu_machine_type = "n1-standard-32"
+
+# ==============================================================================
+# EXAMPLE 3: 8× GPU for 405B Models
+# ==============================================================================
+llama_405b:
+  TENSOR_PARALLEL_SIZE: "8"
+  PIPELINE_PARALLEL_SIZE: "1"
+  MODEL_NAME: "meta-llama/Llama-3-405b"
+  MAX_MODEL_LEN: "4096"
+  GPU_MEMORY_UTILIZATION: "0.95"
+  # Requires: 8× A100 80GB GPUs
+  # Terraform: gpu_count_per_node = 8, gpu_type = "nvidia-a100-80gb"
+
+# ==============================================================================
+# EXAMPLE 4: Hybrid Pipeline + Tensor (Advanced)
+# ==============================================================================
+hybrid_parallelism:
+  TENSOR_PARALLEL_SIZE: "2"  # 2-way tensor parallel per stage
+  PIPELINE_PARALLEL_SIZE: "2"  # 2 pipeline stages
+  MODEL_NAME: "meta-llama/Llama-2-70b-hf"
+  # Total GPUs: 2×2 = 4 GPUs
+  # Balances latency (pipeline) and throughput (tensor)
+
+# ==============================================================================
+# Terraform Configuration for Multi-GPU
+# ==============================================================================
+# 
+# Update infra/terraform/gke/terraform.tfvars:
+#
+# For 4× GPU nodes:
+#   gpu_count_per_node = 4
+#   gpu_machine_type = "n1-standard-32"  # Larger machine needed
+#   gpu_type = "nvidia-tesla-t4"
+#
+# For 8× GPU nodes:
+#   gpu_count_per_node = 8
+#   gpu_machine_type = "n1-highmem-64"
+#   gpu_type = "nvidia-a100-80gb"
+#
+# Cost implications:
+#   1× T4: ~$0.95/hr
+#   4× T4: ~$3.80/hr
+#   8× A100-80GB: ~$24/hr
+
