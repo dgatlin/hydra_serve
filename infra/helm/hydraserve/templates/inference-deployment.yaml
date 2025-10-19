@@ -1,0 +1,87 @@
+{{- if .Values.inference.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hydraserve.fullname" . }}-inference
+  labels:
+    {{- include "hydraserve.labels" . | nindent 4 }}
+    app.kubernetes.io/component: inference
+spec:
+  replicas: {{ .Values.inference.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "hydraserve.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: inference
+  template:
+    metadata:
+      labels:
+        {{- include "hydraserve.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: inference
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/v1/metrics"
+    spec:
+      {{- if .Values.inference.gpu.enabled }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      tolerations:
+        {{- toYaml .Values.tolerations | nindent 8 }}
+      {{- end }}
+      containers:
+      - name: inference
+        image: "{{ .Values.inference.image.repository }}:{{ .Values.inference.image.tag }}"
+        imagePullPolicy: {{ .Values.inference.image.pullPolicy }}
+        ports:
+        - name: http
+          containerPort: 8000
+          protocol: TCP
+        env:
+        - name: PORT
+          value: "8000"
+        - name: MODEL_NAME
+          value: "{{ .Values.inference.model.name }}"
+        - name: QUANTIZATION
+          value: "{{ .Values.inference.model.quantization }}"
+        - name: SCHEDULER_ADDRESS
+          value: "{{ include "hydraserve.fullname" . }}-scheduler:50051"
+        - name: KVCACHE_ADDRESS
+          value: "{{ include "hydraserve.fullname" . }}-kvcache:50052"
+        - name: BACKEND
+          value: "vllm"
+        - name: ENABLE_LORA
+          value: "true"
+        {{- if .Values.inference.gpu.enabled }}
+        - name: GPU_MEMORY_UTILIZATION
+          value: "0.9"
+        - name: CUDA_VISIBLE_DEVICES
+          value: "0"
+        {{- end }}
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 120
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 60
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        resources:
+          {{- toYaml .Values.inference.resources | nindent 10 }}
+        volumeMounts:
+        - name: shm
+          mountPath: /dev/shm
+      volumes:
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: 10Gi
+{{- end }}
+

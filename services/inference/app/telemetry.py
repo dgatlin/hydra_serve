@@ -2,13 +2,6 @@
 
 import logging
 
-from opentelemetry import trace
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
-from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
-from opentelemetry.sdk.resources import Resource
-from opentelemetry.semconv.resource import ResourceAttributes
-
 from app.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -21,6 +14,14 @@ def setup_telemetry(settings: Settings):
         return
     
     try:
+        # Try to import OpenTelemetry
+        from opentelemetry import trace
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.semconv.resource import ResourceAttributes
+        
         # Create resource
         resource = Resource(attributes={
             ResourceAttributes.SERVICE_NAME: settings.service_name,
@@ -44,6 +45,8 @@ def setup_telemetry(settings: Settings):
         
         logger.info(f"Telemetry initialized (endpoint: {settings.otlp_endpoint})")
     
+    except ImportError:
+        logger.warning("OpenTelemetry not installed, telemetry disabled")
     except Exception as e:
         logger.error(f"Failed to initialize telemetry: {e}")
 

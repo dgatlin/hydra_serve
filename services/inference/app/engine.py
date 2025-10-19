@@ -6,6 +6,7 @@ from typing import AsyncIterator, Dict, List, Optional
 
 from app.config import Settings
 from app.backends.vllm_backend import VLLMBackend
+from app.backends.transformers_backend import TransformersBackend
 from app.backends.base import InferenceBackend
 from app.models import GenerateRequest, GenerateResponse, TokenChunk
 
@@ -29,6 +30,8 @@ class InferenceEngine:
         # Create backend
         if self.settings.backend == "vllm":
             self.backend = VLLMBackend(self.settings)
+        elif self.settings.backend == "transformers":
+            self.backend = TransformersBackend(self.settings)
         else:
             raise ValueError(f"Unsupported backend: {self.settings.backend}")
         

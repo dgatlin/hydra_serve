@@ -1,0 +1,287 @@
+# GPU-Optimized Values for HydraServe
+# Use this file for GPU deployments with: helm install -f values-gpu.yaml
+
+# Global configuration
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+
+# Gateway service (CPU-based)
+gateway:
+  enabled: true
+  replicaCount: 3
+  image:
+    repository: hydraserve/gateway
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: LoadBalancer
+    httpPort: 8080
+    grpcPort: 9090
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "2000m"
+      memory: "2Gi"
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+# Scheduler service (CPU-based)
+scheduler:
+  enabled: true
+  replicaCount: 2
+  image:
+    repository: hydraserve/scheduler
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    grpcPort: 50051
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "512Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+# Inference service (GPU-accelerated) - MAIN CONFIGURATION
+inference:
+  enabled: true
+  replicaCount: 2  # Start with 2 replicas for HA
+  image:
+    repository: hydraserve/inference
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  
+  # Model Configuration
+  model:
+    # Examples:
+    # - mistralai/Mistral-7B-Instruct-v0.2 (7B, ~14GB fp16, ~4GB int4)
+    # - meta-llama/Llama-2-7b-chat-hf (7B, ~14GB fp16, ~4GB int4)
+    # - meta-llama/Llama-2-13b-chat-hf (13B, ~26GB fp16, ~7GB int4)
+    # - mistralai/Mixtral-8x7B-Instruct-v0.1 (47B, ~94GB fp16, ~24GB int4)
+    name: "mistralai/Mistral-7B-Instruct-v0.2"
+    
+    # Quantization options:
+    # - fp16: Best quality, 2x smaller than fp32
+    # - int8: Good quality, 4x smaller than fp32, faster inference
+    # - int4: Acceptable quality, 8x smaller than fp32, fastest inference
+    quantization: "int4"
+  
+  # GPU Configuration
+  gpu:
+    enabled: true
+    count: 1  # Number of GPUs per pod (usually 1)
+    type: "nvidia.com/gpu"  # Or "nvidia.com/mig-1g.5gb" for MIG
+  
+  # Resource Configuration
+  # Adjust based on your model size and GPU type
+  resources:
+    requests:
+      cpu: "4000m"       # 4 CPU cores
+      memory: "16Gi"     # 16 GB RAM
+      nvidia.com/gpu: 1  # 1 GPU
+    limits:
+      cpu: "8000m"       # 8 CPU cores
+      memory: "32Gi"     # 32 GB RAM
+      nvidia.com/gpu: 1  # Must match requests
+  
+  # Autoscaling based on GPU utilization
+  autoscaling:
+    enabled: true
+    minReplicas: 1   # Keep at least 1 for fast response
+    maxReplicas: 10  # Scale up to 10 pods
+    metric: gpu_utilization
+    targetValue: 80  # Target 80% GPU utilization
+  
+  # Additional environment variables
+  extraEnv: []
+    # - name: GPU_MEMORY_UTILIZATION
+    #   value: "0.95"  # Use 95% of GPU memory (default: 0.9)
+    # - name: MAX_NUM_SEQS
+    #   value: "256"   # Max batch size
+    # - name: HUGGING_FACE_HUB_TOKEN
+    #   valueFrom:
+    #     secretKeyRef:
+    #       name: huggingface-token
+    #       key: token
+
+# KV-Cache service (CPU-based, uses Redis)
+kvcache:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: hydraserve/kvcache
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    grpcPort: 50052
+  resources:
+    requests:
+      cpu: "500m"
+      memory: "1Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+
+# Redis (for KV-cache backend)
+redis:
+  enabled: true
+  auth:
+    enabled: true
+    password: "changeme"  # Change in production!
+  master:
+    persistence:
+      enabled: true
+      size: 100Gi
+  replica:
+    replicaCount: 2
+    persistence:
+      enabled: true
+      size: 100Gi
+
+# Observability
+prometheus:
+  enabled: true
+  server:
+    retention: "15d"
+    persistentVolume:
+      size: 50Gi
+
+grafana:
+  enabled: true
+  adminPassword: "admin"  # Change in production!
+  persistence:
+    enabled: true
+    size: 10Gi
+
+opentelemetry:
+  enabled: true
+  collector:
+    mode: deployment
+
+# Ingress (configure for your domain)
+ingress:
+  enabled: true
+  className: "nginx"
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: api.hydraserve.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: hydraserve-tls
+      hosts:
+        - api.hydraserve.example.com
+
+# Service Mesh (optional)
+serviceMesh:
+  enabled: false
+  type: "istio"  # Options: istio, linkerd
+
+# Storage
+storageClass: "fast-ssd"
+
+# Node Selection for GPU Workloads
+# Adjust these based on your cluster's node labels
+nodeSelector:
+  gpu: "true"
+  # For GKE with specific GPU type:
+  # cloud.google.com/gke-accelerator: nvidia-tesla-t4
+  # For EKS:
+  # beta.kubernetes.io/instance-type: p3.2xlarge
+  # For AKS:
+  # accelerator: nvidia
+
+# Tolerations for GPU Nodes
+# GPU nodes are typically tainted to prevent non-GPU workloads
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+# Affinity Rules (optional)
+affinity: {}
+  # Example: Spread inference pods across nodes
+  # podAntiAffinity:
+  #   preferredDuringSchedulingIgnoredDuringExecution:
+  #   - weight: 100
+  #     podAffinityTerm:
+  #       labelSelector:
+  #         matchExpressions:
+  #         - key: app.kubernetes.io/component
+  #           operator: In
+  #           values:
+  #           - inference
+  #       topologyKey: kubernetes.io/hostname
+
+# ==============================================================================
+# PRESET CONFIGURATIONS
+# ==============================================================================
+
+# Uncomment the configuration that matches your use case:
+
+# --- DEVELOPMENT (minimal resources) ---
+# inference:
+#   replicaCount: 1
+#   model:
+#     name: "gpt2"  # Small model for testing
+#     quantization: "fp16"
+#   autoscaling:
+#     enabled: false
+
+# --- PRODUCTION (high availability) ---
+# inference:
+#   replicaCount: 3
+#   model:
+#     name: "mistralai/Mistral-7B-Instruct-v0.2"
+#     quantization: "int4"
+#   autoscaling:
+#     enabled: true
+#     minReplicas: 3
+#     maxReplicas: 20
+
+# --- LARGE MODEL (70B with A100) ---
+# inference:
+#   replicaCount: 1
+#   model:
+#     name: "meta-llama/Llama-2-70b-chat-hf"
+#     quantization: "int4"
+#   gpu:
+#     count: 1
+#     type: "nvidia.com/gpu"
+#   resources:
+#     requests:
+#       cpu: "8000m"
+#       memory: "80Gi"
+#       nvidia.com/gpu: 1
+#     limits:
+#       cpu: "16000m"
+#       memory: "160Gi"
+#       nvidia.com/gpu: 1
+
+# --- MULTI-GPU (for tensor parallelism) ---
+# inference:
+#   replicaCount: 1
+#   model:
+#     name: "meta-llama/Llama-2-70b-chat-hf"
+#     quantization: "fp16"
+#   gpu:
+#     count: 2  # Use 2 GPUs per pod
+#     type: "nvidia.com/gpu"
+#   resources:
+#     requests:
+#       nvidia.com/gpu: 2
+#     limits:
+#       nvidia.com/gpu: 2
+

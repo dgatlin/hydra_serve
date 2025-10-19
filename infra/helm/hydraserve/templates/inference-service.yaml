@@ -1,0 +1,20 @@
+{{- if .Values.inference.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hydraserve.fullname" . }}-inference
+  labels:
+    {{- include "hydraserve.labels" . | nindent 4 }}
+    app.kubernetes.io/component: inference
+spec:
+  type: ClusterIP
+  ports:
+  - port: 8000
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    {{- include "hydraserve.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: inference
+{{- end }}
+

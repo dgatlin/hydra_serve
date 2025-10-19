@@ -1,0 +1,24 @@
+{{- if .Values.scheduler.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hydraserve.fullname" . }}-scheduler
+  labels:
+    {{- include "hydraserve.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scheduler
+spec:
+  type: {{ .Values.scheduler.service.type }}
+  ports:
+  - port: {{ .Values.scheduler.service.grpcPort }}
+    targetPort: grpc
+    protocol: TCP
+    name: grpc
+  - port: 2112
+    targetPort: metrics
+    protocol: TCP
+    name: metrics
+  selector:
+    {{- include "hydraserve.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: scheduler
+{{- end }}
+

@@ -1,0 +1,54 @@
+{{- if .Values.kvcache.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hydraserve.fullname" . }}-kvcache
+  labels:
+    {{- include "hydraserve.labels" . | nindent 4 }}
+    app.kubernetes.io/component: kvcache
+spec:
+  replicas: {{ .Values.kvcache.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "hydraserve.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: kvcache
+  template:
+    metadata:
+      labels:
+        {{- include "hydraserve.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: kvcache
+    spec:
+      containers:
+      - name: kvcache
+        image: "{{ .Values.kvcache.image.repository }}:{{ .Values.kvcache.image.tag }}"
+        imagePullPolicy: {{ .Values.kvcache.image.pullPolicy }}
+        ports:
+        - name: grpc
+          containerPort: 50052
+          protocol: TCP
+        env:
+        - name: GRPC_PORT
+          value: "50052"
+        - name: REDIS_ADDRESS
+          value: "{{ include "hydraserve.fullname" . }}-redis-master:6379"
+        {{- if .Values.redis.auth.enabled }}
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ include "hydraserve.fullname" . }}-redis
+              key: redis-password
+        {{- end }}
+        livenessProbe:
+          tcpSocket:
+            port: grpc
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: grpc
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          {{- toYaml .Values.kvcache.resources | nindent 10 }}
+{{- end }}
+

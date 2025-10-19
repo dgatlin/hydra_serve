@@ -1,0 +1,20 @@
+{{- if .Values.kvcache.enabled -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "hydraserve.fullname" . }}-kvcache
+  labels:
+    {{- include "hydraserve.labels" . | nindent 4 }}
+    app.kubernetes.io/component: kvcache
+spec:
+  type: {{ .Values.kvcache.service.type }}
+  ports:
+  - port: {{ .Values.kvcache.service.grpcPort }}
+    targetPort: grpc
+    protocol: TCP
+    name: grpc
+  selector:
+    {{- include "hydraserve.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: kvcache
+{{- end }}
+

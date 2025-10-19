@@ -1,0 +1,138 @@
+# On-Demand / Serverless Configuration
+# Scales to zero when idle, spins up on demand
+
+gateway:
+  enabled: true
+  replicaCount: 1  # Just 1 for minimal setup
+  image:
+    repository: hydraserve/gateway
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: LoadBalancer
+    httpPort: 8080
+    grpcPort: 9090
+  resources:
+    requests:
+      cpu: "100m"      # Minimal
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  autoscaling:
+    enabled: false  # Keep 1 running
+
+scheduler:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: hydraserve/scheduler
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    grpcPort: 50051
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+# INFERENCE: Scale-to-Zero Configuration
+inference:
+  enabled: true
+  replicaCount: 0  # START AT ZERO! 🎉
+  image:
+    repository: hydraserve/inference
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  
+  model:
+    name: "mistralai/Mistral-7B-Instruct-v0.2"
+    quantization: "int4"
+  
+  gpu:
+    enabled: true
+    count: 1
+    type: "nvidia.com/gpu"
+  
+  resources:
+    requests:
+      cpu: "2000m"
+      memory: "8Gi"
+      nvidia.com/gpu: 1
+    limits:
+      cpu: "4000m"
+      memory: "16Gi"
+      nvidia.com/gpu: 1
+  
+  # CRITICAL: Enable autoscaling with scale-to-zero
+  autoscaling:
+    enabled: true
+    minReplicas: 0   # Scale to ZERO when idle! 🚀
+    maxReplicas: 3
+    metric: gpu_utilization
+    targetValue: 70
+  
+  # Add annotations for faster scale-up
+  podAnnotations:
+    cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+
+kvcache:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: hydraserve/kvcache
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    grpcPort: 50052
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "256Mi"
+    limits:
+      cpu: "500m"
+      memory: "1Gi"
+
+# Minimal Redis
+redis:
+  enabled: true
+  auth:
+    enabled: false  # Disable for simplicity
+  master:
+    persistence:
+      enabled: false  # No persistence for dev
+  replica:
+    replicaCount: 0  # No replicas
+
+# Disable heavy observability for minimal setup
+prometheus:
+  enabled: false
+
+grafana:
+  enabled: false
+
+opentelemetry:
+  enabled: false
+
+ingress:
+  enabled: false  # Use LoadBalancer instead
+
+serviceMesh:
+  enabled: false
+
+storageClass: "standard"  # Cheaper storage
+
+# GPU node selection
+nodeSelector:
+  cloud.google.com/gke-accelerator: nvidia-tesla-t4
+
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"
+
