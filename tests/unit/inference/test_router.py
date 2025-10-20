@@ -49,15 +49,21 @@ def mock_engine():
 
 
 @pytest.fixture
-def client(mock_engine):
-    """Create test client with mocked engine"""
+def app(mock_engine):
+    """Create FastAPI app with mocked engine"""
     from app.router import router
     from fastapi import FastAPI
     
-    app = FastAPI()
-    app.include_router(router, prefix="/v1")
-    app.state.engine = mock_engine
+    application = FastAPI()
+    application.include_router(router, prefix="/v1")
+    application.state.engine = mock_engine
     
+    return application
+
+
+@pytest.fixture
+def client(app):
+    """Create test client"""
     return TestClient(app)
 
 
@@ -145,7 +151,6 @@ def test_generate_not_ready(mock_engine):
     app.state.engine = mock_engine
     
     client = TestClient(app)
-    
     request_data = {
         "model": "test-model",
         "prompt": "Test",
@@ -168,7 +173,6 @@ def test_load_model_failure(mock_engine):
     app.state.engine = mock_engine
     
     client = TestClient(app)
-    
     request_data = {
         "model_name": "invalid-model"
     }

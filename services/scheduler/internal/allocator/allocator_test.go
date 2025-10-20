@@ -80,10 +80,10 @@ func TestAllocator_LeastLoaded(t *testing.T) {
 			Resources: registry.Resources{
 				TotalGPUs:         2,
 				AvailableGPUs:     2,
+				TotalGPUMemoryMB:  16384,
+				AvailableMemoryMB: 8192,
 				GPUUtilization:    10.0,
 				ActiveRequests:    1,
-				TotalGPUMemoryMB:  16384, // 16GB total
-				AvailableMemoryMB: 16384, // 16GB available
 			},
 		},
 		{
@@ -92,10 +92,10 @@ func TestAllocator_LeastLoaded(t *testing.T) {
 			Resources: registry.Resources{
 				TotalGPUs:         2,
 				AvailableGPUs:     1,
+				TotalGPUMemoryMB:  16384,
+				AvailableMemoryMB: 4096,
 				GPUUtilization:    80.0,
 				ActiveRequests:    5,
-				TotalGPUMemoryMB:  16384, // 16GB total
-				AvailableMemoryMB: 8192,  // 8GB available
 			},
 		},
 	}

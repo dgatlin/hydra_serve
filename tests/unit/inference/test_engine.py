@@ -1,6 +1,7 @@
 """Tests for inference engine"""
 
 import pytest
+import pytest_asyncio
 from app.config import Settings
 from app.engine import InferenceEngine
 from app.models import GenerateRequest
@@ -15,7 +16,7 @@ def settings():
     )
 
 
-@pytest.fixture
+@pytest_asyncio.fixture
 async def engine(settings):
     eng = InferenceEngine(settings)
     await eng.initialize()

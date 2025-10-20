@@ -248,21 +248,23 @@ func TestCleanupStaleNodes(t *testing.T) {
 	
 	now := time.Now()
 	
-	// Create nodes with different last heartbeat times
+	// Create nodes
 	staleNode := &Node{
-		ID:            "stale-1",
-		Status:        StatusReady,
-		LastHeartbeat: now.Add(-2 * time.Minute),
+		ID:     "stale-1",
+		Status: StatusReady,
 	}
 	
 	freshNode := &Node{
-		ID:            "fresh-1",
-		Status:        StatusReady,
-		LastHeartbeat: now,
+		ID:     "fresh-1",
+		Status: StatusReady,
 	}
 	
 	reg.Register(staleNode)
 	reg.Register(freshNode)
+	
+	// Manually set LastHeartbeat after registration to simulate staleness
+	reg.nodes["stale-1"].LastHeartbeat = now.Add(-2 * time.Minute)
+	reg.nodes["fresh-1"].LastHeartbeat = now
 	
 	// Cleanup with 1 minute timeout
 	removed := reg.CleanupStaleNodes(1 * time.Minute)
