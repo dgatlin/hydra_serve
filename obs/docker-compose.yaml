@@ -13,6 +13,8 @@ services:
       - "8888:8888"   # Prometheus metrics
     networks:
       - hydraserve
+    depends_on:
+      - jaeger
 
   # Prometheus
   prometheus:
